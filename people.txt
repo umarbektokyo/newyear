@@ -1,0 +1,11 @@
+# One name per line. Edit data/people.txt to override without rebuilding.
+Katya
+Kostya
+Liza
+Daniel
+Deniels
+Sasha
+Maxim
+Tonya
+Robert
+Umar

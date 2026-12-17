@@ -1,0 +1,56 @@
+# One question per line. Edit data/questions.txt to override without rebuilding.
+Who is most likely to die first in a horror movie?
+Who is most likely to win a Nobel Prize?
+Who is most likely to get lost with Google Maps open?
+Who would survive longest in a zombie apocalypse?
+Who is most likely to become a millionaire by accident?
+Who is most likely to start a cult?
+Who is most likely to cry at a cartoon?
+Who is most likely to be late to their own wedding?
+Who is most likely to adopt ten cats?
+Who is most likely to survive alone on a desert island?
+Who is most likely to get arrested abroad?
+Who is most likely to become president?
+Who is most likely to forget their own birthday?
+Who is most likely to marry a robot?
+Who is most likely to choke on a mandarin again?
+Who is most likely to say "this was dangerous" and do it again?
+Who would win in a fight with a goose?
+Who is most likely to move to another country on a whim?
+Who is most likely to become a famous influencer?
+Who is most likely to fall asleep at their own party?
+Who is most likely to eat something off the floor?
+Who is most likely to have a secret second life?
+Who is most likely to ghost the group chat for a month?
+Who is most likely to get rich off a terrible startup idea?
+Who is most likely to be the villain in a movie?
+Who is most likely to talk their way out of a speeding ticket?
+Who is most likely to break something expensive tonight?
+Who is most likely to become a chess grandmaster?
+Who is most likely to survive a night in a haunted house?
+Who is most likely to be the last one awake tonight?
+Who is most likely to quit their New Year's resolution by January 3rd?
+Who is most likely to spend the whole party on their phone?
+Who would lose in a fight with a goose?
+Who is most likely to cry during the countdown tonight?
+Who is most likely to be on TV one day?
+Who is most likely to forget where they parked?
+Who is most likely to survive on instant noodles for a year?
+Who is most likely to win a hot-dog eating contest?
+Who is most likely to become a professor?
+Who is most likely to text an ex at midnight?
+Who is most likely to get a tattoo they regret?
+Who is most likely to laugh at the wrong moment in a serious meeting?
+Who is most likely to become a stand-up comedian?
+Who is most likely to get stuck in an elevator?
+Who is most likely to win Squid Game?
+Who is most likely to forget their phone in a taxi?
+Who is most likely to adopt a raccoon?
+Who is most likely to run a marathon without training?
+Who is most likely to sleep through an earthquake?
+Who is most likely to become a billionaire?
+Who is most likely to get banned from a restaurant?
+Who would last the longest without internet?
+Who is most likely to cheat at a board game?
+Who is most likely to move to Mars?
+Who is most likely to start a band and name it after a vegetable?

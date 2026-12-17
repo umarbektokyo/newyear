@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#232323">
+<title>Most likely to… (host)</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="host">
+<div class="top"><span>Most likely to… · host</span><span><span id="round"></span> <button class="quiet" id="logout" hidden>Log out</button></span></div>
+
+<main id="login" hidden>
+  <div class="stack">
+    <h1>Host PIN</h1>
+    <input id="hpin" class="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="Host PIN" aria-label="Host PIN">
+    <p class="err" id="loginErr"></p>
+    <button class="primary" id="loginBtn">Open host screen</button>
+  </div>
+</main>
+
+<main id="app" class="wide" hidden>
+  <!-- lobby -->
+  <section id="lobby" class="center" hidden>
+    <div class="muted">Join at <b id="joinHost"></b> with game PIN</div>
+    <div class="big-pin" id="gpin">······</div>
+    <div class="chips" id="chips"></div>
+    <div class="muted" id="count" style="margin-bottom:16px"></div>
+    <div style="max-width:420px;margin:0 auto"><button class="primary" id="start">Start game</button></div>
+  </section>
+
+  <!-- game -->
+  <section id="game" hidden>
+    <div class="question" id="q"></div>
+    <div class="muted" id="progress"></div>
+    <div id="bars" class="bars"></div>
+    <div style="max-width:420px;margin:18px 0 0"><button class="primary" id="main">Reveal results</button></div>
+
+    <div id="standings" hidden style="margin-top:28px">
+      <div class="muted" style="margin-bottom:6px">Questions won so far</div>
+      <table><thead><tr><th>Name</th><th class="n">Won</th><th class="n">Votes</th></tr></thead><tbody id="sum"></tbody></table>
+    </div>
+
+    <details>
+      <summary>More</summary>
+      <div class="box stack" style="max-width:520px">
+        <button id="skip">Skip this question</button>
+        <div class="grid" style="grid-template-columns:1fr auto;gap:8px">
+          <input id="custom" maxlength="140" placeholder="Ask your own question…" style="margin:0">
+          <button id="ask">Ask</button>
+        </div>
+        <button id="reset" class="danger">New game (clears scores)</button>
+        <div><kbd>Space</kbd> reveal / next &nbsp; <kbd>S</kbd> skip</div>
+        <p class="err" id="err"></p>
+      </div>
+    </details>
+  </section>
+</main>
+<div class="bottom"><span id="msg"></span><span><span id="synced"></span> <button id="refresh" aria-label="Refresh">⟳</button></span></div>
+
+<script>
+const $ = id => document.getElementById(id);
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+async function post(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  return { ok: r.ok, status: r.status, j };
+}
+
+let st = null, last = "", authed = false, resetArmed = 0;
+$("joinHost").textContent = location.host;
+
+async function boot() {
+  const info = await (await fetch("/api/info")).json();
+  authed = info.host;
+  $("login").hidden = authed; $("app").hidden = !authed; $("logout").hidden = !authed;
+  if (!authed) $("hpin").focus(); else { last = ""; refresh(); }
+}
+$("loginBtn").onclick = async () => {
+  const r = await post("/api/host/login", { pin: $("hpin").value });
+  if (r.ok) { $("hpin").value = ""; $("loginErr").textContent = ""; boot(); }
+  else $("loginErr").textContent = (r.j && r.j.error) || "Could not log in";
+};
+$("hpin").addEventListener("keydown", e => { if (e.key === "Enter") $("loginBtn").click(); });
+$("logout").onclick = async () => { await post("/api/host/logout"); boot(); };
+
+function render(s) {
+  st = s;
+  $("lobby").hidden = s.phase !== "lobby"; $("game").hidden = s.phase === "lobby";
+  $("round").textContent = s.phase === "lobby" ? "" : "Question " + s.round;
+  if (s.phase === "lobby") {
+    $("gpin").textContent = s.pin;
+    const chips = $("chips"); chips.replaceChildren();
+    for (const n of s.players) chips.append(el("span", "chip", n));
+    $("count").textContent = s.playerCount ? s.playerCount + " player" + (s.playerCount === 1 ? "" : "s") + " in" : "Waiting for players…";
+    $("start").disabled = s.playerCount === 0;
+    $("msg").textContent = "Lobby";
+    return;
+  }
+  $("q").textContent = s.question;
+  const bars = $("bars"); bars.replaceChildren();
+  if (s.phase === "vote") {
+    $("progress").textContent = s.total + " of " + s.playerCount + " voted · results stay hidden until you reveal";
+    $("main").textContent = "Reveal results";
+    $("msg").textContent = "Voting open";
+  } else {
+    $("progress").textContent = s.total + " vote" + (s.total === 1 ? "" : "s");
+    const max = Math.max(1, ...s.results.map(r => r.votes));
+    for (const r of s.results) {
+      const row = el("div", "row" + (r.votes === max && r.votes > 0 ? " win" : ""));
+      const track = el("div", "track"), fill = el("div", "fill");
+      fill.style.width = (r.votes / max * 100) + "%";
+      track.append(fill);
+      row.append(el("span", "name", r.name), track, el("span", "num", String(r.votes)));
+      bars.append(row);
+    }
+    $("main").textContent = "Next question";
+    $("msg").textContent = "Results shown";
+  }
+  const sum = $("sum"); sum.replaceChildren();
+  $("standings").hidden = !s.summary.length;
+  for (const r of s.summary) {
+    const tr = el("tr"); tr.append(el("td", "", r.name), el("td", "n", String(r.wins)), el("td", "n", String(r.votes))); sum.append(tr);
+  }
+}
+
+async function refresh() {
+  if (!authed) return;
+  try {
+    const r = await fetch("/api/state?voter=host");
+    const s = await r.json();
+    const key = JSON.stringify(s);
+    if (key !== last) { last = key; render(s); }
+    $("synced").textContent = "synced " + new Date().toTimeString().slice(0, 8);
+  } catch (e) { $("synced").textContent = "offline, retrying…"; }
+}
+
+async function act(path, body) {
+  const r = await post(path, body);
+  if (r.status === 401) { boot(); return r; }
+  $("err").textContent = r.ok ? "" : ((r.j && r.j.error) || "Something went wrong");
+  last = ""; refresh();
+  return r;
+}
+function mainAction() {
+  if (!st) return;
+  if (st.phase === "lobby") act("/api/host/start");
+  else act(st.phase === "reveal" ? "/api/host/next" : "/api/host/reveal");
+}
+$("start").onclick = mainAction;
+$("main").onclick = mainAction;
+$("skip").onclick = () => act("/api/host/skip");
+$("ask").onclick = async () => { const t = $("custom").value.trim(); if (!t) return; const r = await act("/api/host/question", { text: t }); if (r && r.ok) $("custom").value = ""; };
+$("custom").addEventListener("keydown", e => { if (e.key === "Enter") $("ask").click(); });
+// Destructive: needs a second click within 4 seconds (no dialogs).
+$("reset").onclick = () => {
+  const b = $("reset");
+  if (Date.now() - resetArmed < 4000) { resetArmed = 0; b.classList.remove("armed"); b.textContent = "New game (clears scores)"; act("/api/host/reset"); return; }
+  resetArmed = Date.now(); b.classList.add("armed"); b.textContent = "Click again to confirm";
+  setTimeout(() => { if (Date.now() - resetArmed >= 3900) { resetArmed = 0; b.classList.remove("armed"); b.textContent = "New game (clears scores)"; } }, 4100);
+};
+document.addEventListener("keydown", e => {
+  if (!authed || e.target.tagName === "INPUT") return;
+  if (e.code === "Space") { e.preventDefault(); mainAction(); }
+  if ((e.key === "s" || e.key === "S") && st && st.phase !== "lobby") $("skip").click();
+});
+$("refresh").onclick = refresh;
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+window.addEventListener("focus", refresh);
+setInterval(() => { if (!document.hidden) refresh(); }, 1500);
+boot();
+</script>
+</body>
+</html>

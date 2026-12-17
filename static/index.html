@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#232323">
+<title>Most likely to…</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="top"><span>Most likely to…</span><span id="round"></span></div>
+
+<main>
+  <!-- 1. join -->
+  <section id="vJoin" class="stack" hidden>
+    <h1>Join the game</h1>
+    <p class="muted">Enter the game PIN shown on the big screen.</p>
+    <input id="pin" class="pin" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="Game PIN" aria-label="Game PIN">
+    <input id="nick" maxlength="16" autocomplete="nickname" placeholder="Nickname" aria-label="Nickname">
+    <p class="err" id="joinErr"></p>
+    <button class="primary" id="joinBtn">Enter</button>
+  </section>
+
+  <!-- 2. lobby -->
+  <section id="vLobby" class="center" hidden>
+    <h1>You're in!</h1>
+    <p class="muted" id="lobbyNick"></p>
+    <p>Waiting for the host to start…</p>
+    <p class="muted" id="lobbyCount"></p>
+  </section>
+
+  <!-- 3. vote / 4. results -->
+  <section id="vGame" hidden>
+    <div class="question" id="q"></div>
+    <div id="vote"></div>
+    <div id="bars" class="bars"></div>
+    <div id="hint" class="muted center" style="margin-top:14px"></div>
+  </section>
+</main>
+
+<div class="bottom"><span id="who"></span><span><span id="synced"></span> <button id="refresh" aria-label="Refresh">⟳</button></span></div>
+
+<script>
+const $ = id => document.getElementById(id);
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function newId() { const a = new Uint8Array(16); crypto.getRandomValues(a); return Array.from(a, b => b.toString(16).padStart(2, "0")).join(""); }
+
+// One random id per device: one person, one vote (changeable until the host reveals).
+let voter = localStorage.getItem("voter");
+if (!voter) { voter = newId(); localStorage.setItem("voter", voter); }
+$("nick").value = localStorage.getItem("nick") || "";
+const urlPin = new URLSearchParams(location.search).get("pin");
+if (urlPin) $("pin").value = urlPin;
+
+let last = "", st = null, view = "";
+
+function show(v) {
+  view = v;
+  $("vJoin").hidden = v !== "join"; $("vLobby").hidden = v !== "lobby"; $("vGame").hidden = v !== "game";
+}
+
+function render(s) {
+  st = s;
+  $("who").textContent = s.joined ? s.nick : "";
+  $("round").textContent = s.joined && s.phase !== "lobby" ? "Question " + s.round : "";
+  if (!s.joined) { if (view !== "join") { show("join"); } return; } // keep typed text while polling
+  if (s.phase === "lobby") {
+    show("lobby");
+    $("lobbyNick").textContent = s.nick;
+    $("lobbyCount").textContent = s.playerCount + " player" + (s.playerCount === 1 ? "" : "s") + " joined";
+    return;
+  }
+  show("game");
+  $("q").textContent = s.question;
+  const vote = $("vote"), bars = $("bars");
+  vote.replaceChildren(); bars.replaceChildren();
+  if (s.phase === "vote") {
+    const g = el("div", "grid");
+    for (const p of s.people) {
+      const b = el("button", "person" + (s.myVote === p ? " on" : ""), p);
+      b.onclick = () => castVote(p);
+      g.append(b);
+    }
+    vote.append(g);
+    $("hint").textContent = (s.myVote ? "Locked in: " + s.myVote + ". Tap another name to change." : "Tap a name to vote.") + "  " + s.total + "/" + s.playerCount + " voted";
+  } else {
+    const max = Math.max(1, ...s.results.map(r => r.votes));
+    for (const r of s.results) {
+      const row = el("div", "row" + (r.votes === max && r.votes > 0 ? " win" : ""));
+      const track = el("div", "track"), fill = el("div", "fill");
+      fill.style.width = (r.votes / max * 100) + "%";
+      track.append(fill);
+      row.append(el("span", "name", r.name), track, el("span", "num", String(r.votes)));
+      bars.append(row);
+    }
+    $("hint").textContent = "Waiting for the next question…";
+  }
+}
+
+async function refresh() {
+  try {
+    const s = await (await fetch("/api/state?voter=" + encodeURIComponent(voter))).json();
+    const key = JSON.stringify(s);
+    if (key !== last) { last = key; render(s); }
+    $("synced").textContent = "synced " + new Date().toTimeString().slice(0, 8);
+  } catch (e) { $("synced").textContent = "offline, retrying…"; }
+}
+
+async function join() {
+  const nick = $("nick").value.trim();
+  $("joinBtn").disabled = true;
+  try {
+    const r = await fetch("/api/join", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin: $("pin").value, voter, nick }) });
+    const j = await r.json();
+    if (!r.ok) { $("joinErr").textContent = j.error || "Could not join"; }
+    else { $("joinErr").textContent = ""; localStorage.setItem("nick", nick); last = ""; render(j); }
+  } catch (e) { $("joinErr").textContent = "No connection, try again"; }
+  $("joinBtn").disabled = false;
+}
+
+async function castVote(name) {
+  if (st) { st.myVote = name; render(st); } // instant feedback
+  const r = await fetch("/api/vote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voter, name }) });
+  if (r.status === 409) $("hint").textContent = "Voting just closed";
+  last = ""; refresh();
+}
+
+$("joinBtn").onclick = join;
+for (const id of ["pin", "nick"]) $(id).addEventListener("keydown", e => { if (e.key === "Enter") join(); });
+$("refresh").onclick = refresh;
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+window.addEventListener("focus", refresh);
+refresh();
+setInterval(() => { if (!document.hidden) refresh(); }, 1500);
+</script>
+</body>
+</html>

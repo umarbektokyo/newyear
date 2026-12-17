@@ -1,0 +1,10 @@
+services:
+  mostlikely:
+    build: .
+    container_name: mostlikely
+    env_file: .env
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
